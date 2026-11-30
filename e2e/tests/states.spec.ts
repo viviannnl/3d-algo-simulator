@@ -72,8 +72,12 @@ test.describe("course", () => {
   test("watching a lesson to the end completes it, and progress survives a reload", async ({ page }) => {
     await open(page, "/algorithms/bubble-sort");
     await expect(progress(page)).toContainText("0 / 14");
+    // the meter is one lamp per lesson, in course order
+    const lamps = () => page.getByTestId("course-meter").locator("span").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.on === "true"));
+    expect(await lamps()).toEqual(Array(14).fill(false));
     await goToEnd(page);
     await expect(progress(page)).toContainText("1 / 14");
+    expect(await lamps()).toEqual([true, ...Array(13).fill(false)]); // Bubble Sort is lesson 1
     await expect(sidebar(page).getByRole("button", { name: /Sorting/ })).toContainText("1/7");
     await reload(page);
     await expect(progress(page)).toContainText("1 / 14");

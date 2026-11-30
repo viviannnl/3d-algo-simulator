@@ -6,6 +6,8 @@ import type { ArrayView, DerivedStep } from "@/lib/types";
 import { Strip } from "./NetworkStage";
 import { CrtTransition, pictureOpens } from "./CrtTransition";
 import { T, at, pictureStart, pictureStep, stagger, type StageMode } from "@/lib/motion";
+import { barGhosts, barTone, coolingBars } from "@/lib/afterglow";
+import { TONE, useAfterglow } from "./useAfterglow";
 
 interface Props {
   view?: ArrayView;
@@ -24,6 +26,9 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
   // bar's DOM node, and Chrome restarts CSS animations on moved nodes — the bar would regrow.
   const [risenKey, setRisenKey] = useState("");
   const rising = risenKey !== stageKey;
+  // phosphor persistence: what the previous frame leaves on the glass (see lib/afterglow.ts)
+  const step = derived?.index ?? 0;
+  const glow = useAfterglow<ArrayView, number>(stageKey, step, view, coolingBars);
   if (!view) {
     return (
       <div className="flex-1 flex items-center justify-center">
@@ -46,7 +51,9 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
 
   const activeColor = action === "swap" ? "var(--swap)" : action === "compare" ? "var(--compare)" : "var(--phosphor)";
   const activeDim = action === "swap" ? "var(--swap-dim)" : action === "compare" ? "var(--compare-dim)" : "var(--idle-dim)";
+  const activeLow = action === "swap" ? "var(--swap-low)" : action === "compare" ? "var(--compare-low)" : "var(--idle-low)";
   const bracketLabel = action === "swap" ? "SWAP" : action === "compare" ? "CMP" : "";
+  const ghosts = glow.prev ? barGhosts(glow.prev, view) : [];
 
   return (
     <div className="flex-1 min-h-[380px] sm:min-h-[440px] lg:min-h-0 flex p-3 sm:p-5 lg:pr-3">
@@ -71,7 +78,7 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
                 <div className="absolute top-0 z-20 pointer-events-none" style={{ left: `${((lo + 0.5) / n) * 100}%`, width: `${((hi - lo) / n) * 100}%` }}>
                   <div className="relative flex flex-col items-center">
                     <div className="px-2 py-[1px] mb-1 rounded-[3px] text-[10px] font-semibold tracking-[0.12em] uppercase whitespace-nowrap"
-                      style={{ color: activeColor, background: activeDim, border: `1px solid ${activeColor}`, textShadow: "var(--glow-tight)" }}>
+                      style={{ color: activeColor, background: activeLow, border: `1px solid ${activeColor}`, textShadow: "var(--glow-tight)" }}>
                       {bracketLabel} {derived?.values ? `${derived.values[0]} ${action === "swap" ? "⇄" : "◇"} ${derived.values[1]}` : ""}
                     </div>
                     <div className="w-full border-t border-dashed" style={{ borderColor: activeColor }} />
@@ -88,7 +95,7 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
               {/* value axis */}
               <div className="relative w-8 shrink-0 mr-2">
                 {GRIDLINES.map((g) => (
-                  <div key={g} className="absolute right-1 -translate-y-1/2 text-[10px] text-[var(--phosphor-dim)] tabular-nums" style={{ top: `${(1 - g) * 100}%` }}>
+                  <div key={g} className="absolute right-1 -translate-y-1/2 text-[11px] text-[var(--phosphor-dim)] tabular-nums" style={{ top: `${(1 - g) * 100}%` }}>
                     {Math.round(maxVal * g)}
                   </div>
                 ))}
@@ -106,6 +113,27 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
                   </div>
                 )}
 
+                {/* the old picture, left where it stood: same columns as the bars, drawn under them.
+                    Keyed by step so each move starts its own decay. */}
+                {ghosts.length > 0 && (
+                  <div key={`ghosts-${step}`} className="absolute inset-0 flex items-end gap-[1.5%]" aria-hidden="true">
+                    {view.dataNodes.map((_, slot) => {
+                      const g = ghosts.find((x) => x.slot === slot);
+                      return (
+                        <div key={slot} className="relative flex-1 h-full">
+                          {g && (
+                            <div data-testid="bar-ghost" data-slot={slot} data-value={g.value} className="ghost absolute bottom-0 left-[16%] right-[16%] rounded-t-[3px]" style={{
+                              height: `${Math.max((g.value / maxVal) * 90, 5)}%`,
+                              background: `linear-gradient(to top, transparent, color-mix(in srgb, ${TONE[g.tone]} 38%, transparent))`,
+                              boxShadow: `inset 1px 0 0 ${TONE[g.tone]}, inset -1px 0 0 ${TONE[g.tone]}, inset 0 2px 0 ${TONE[g.tone]}, 0 0 18px -6px ${TONE[g.tone]}`,
+                            }} />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <div className="absolute inset-0 flex items-end gap-[1.5%]">
                   {view.dataNodes.map((val, idx) => {
                     const isActive = view.activeNodes.includes(idx);
@@ -119,11 +147,15 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
 
                     let color = "var(--idle)";
                     let dim = "var(--idle-dim)";
-                    if (isActive) { color = activeColor; dim = activeDim; }
-                    else if (isFocus && action === "write") { color = "var(--swap)"; dim = "var(--swap-dim)"; }
-                    else if (isFocus && !isFound) { color = "var(--compare)"; dim = "var(--compare-dim)"; }
-                    else if (isSorted) { color = "var(--sorted)"; dim = "var(--sorted-dim)"; }
-                    const lit = isActive || isFocus;
+                    let low = "var(--idle-low)";
+                    if (isActive) { color = activeColor; dim = activeDim; low = activeLow; }
+                    else if (isFocus && action === "write") { color = "var(--swap)"; dim = "var(--swap-dim)"; low = "var(--swap-low)"; }
+                    else if (isFocus && !isFound) { color = "var(--compare)"; dim = "var(--compare-dim)"; low = "var(--compare-low)"; }
+                    else if (isSorted) { color = "var(--sorted)"; dim = "var(--sorted-dim)"; low = "var(--sorted-low)"; }
+                    const lit = barTone(view, idx) !== null;
+                    // a bar that has gone dark keeps the colour it was lit in while the glow dies away
+                    const cooled = glow.tones.get(view.ids[idx]);
+                    const haloColor = lit || !cooled ? color : TONE[cooled];
                     const state = isActive ? (action === "swap" ? "swap" : "compare") : isFound ? "found" : isFocus ? (action === "write" ? "write" : "probe") : isSorted ? "sorted" : outside ? "out" : "idle";
 
                     return (
@@ -140,9 +172,12 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
                         <div data-testid="bar-body" className={`${rising ? "bar-rise" : ""} absolute bottom-0 left-[16%] right-[16%] rounded-t-[3px] transition-[background,box-shadow] duration-200`} style={{
                           ...at(stagger(pictureStart(mode), idx, pictureStep(mode), 12)),
                           height: `${heightPct}%`,
-                          background: `linear-gradient(to top, color-mix(in srgb, ${dim} 35%, transparent), ${dim})`,
-                          boxShadow: `inset 1px 0 0 color-mix(in srgb, ${color} 50%, transparent), inset -1px 0 0 color-mix(in srgb, ${color} 50%, transparent)${lit ? `, 0 0 26px -6px ${color}, 0 -6px 30px -10px ${color}` : ""}`,
+                          // two shades of the state's own hue — never the colour at low opacity, which goes brown on the glass
+                          background: `linear-gradient(to top, ${low}, ${dim})`,
+                          boxShadow: `inset 1px 0 0 color-mix(in srgb, ${color} 50%, transparent), inset -1px 0 0 color-mix(in srgb, ${color} 50%, transparent)`,
                         }}>
+                          {/* the glow has its own layer: up at once when the beam lands, slow to die when it leaves */}
+                          <div data-testid="bar-halo" data-lit={lit} className="halo" aria-hidden="true" style={{ boxShadow: `0 0 26px -6px ${haloColor}, 0 -6px 30px -10px ${haloColor}` }} />
                           {/* the lit edge of the beam — tight glow, no wide halo */}
                           <div className="absolute -top-px left-0 right-0 h-[2px] rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
                         </div>
@@ -162,7 +197,7 @@ export function VisualizerStage({ view, derived, title = "sort trace", stageKey 
                   const col = isActive ? (view.activeNodes.length ? activeColor : "var(--compare)") : isSorted ? "var(--sorted)" : "var(--phosphor-dim)";
                   return (
                     <div key={idx} className="flex-1 flex justify-center">
-                      <span className="text-[10px] tabular-nums px-1 rounded-[2px]" style={{ color: col, background: isActive ? activeDim : "transparent" }}>{idx}</span>
+                      <span className="text-[11px] tabular-nums px-1 rounded-[2px]" style={{ color: col, background: isActive ? activeLow : "transparent" }}>{idx}</span>
                     </div>
                   );
                 })}

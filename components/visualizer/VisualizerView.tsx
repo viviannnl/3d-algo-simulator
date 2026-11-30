@@ -21,7 +21,7 @@ const channelLabel = (loc: ReturnType<typeof locate>, name: string) =>
 
 function Chip({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <span style={style} className="enter inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-[var(--seam-strong)] bg-[var(--chassis-raised)] shadow-[inset_0_1px_0_var(--seam-light)] font-mono text-[11px] text-[var(--ink-2)] tabular-nums whitespace-nowrap">{children}</span>
+    <span style={style} className="enter plate">{children}</span>
   );
 }
 

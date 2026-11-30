@@ -78,12 +78,12 @@ img, svg, video, canvas { display: block; max-width: 100%; }
   color: var(--ink);
   background: linear-gradient(180deg, var(--signal-hi), var(--signal));
   border-color: var(--signal-edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 0 var(--signal-shadow), 0 4px 10px rgba(169, 72, 27, 0.25);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--light) 45%, transparent), 0 2px 0 var(--signal-shadow), 0 4px 10px color-mix(in srgb, var(--signal-shade) 25%, transparent);
 }
 .key-signal:hover:not(:disabled) { color: var(--ink); border-color: var(--signal-ink); }
 .key-signal:active:not(:disabled) {
   background: var(--signal);
-  box-shadow: inset 0 1px 3px rgba(80, 30, 5, 0.35), 0 0 0 var(--signal-shadow);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--signal-burn) 35%, transparent), 0 0 0 var(--signal-shadow);
 }
 
 /* recessed tray that keys sit in */
@@ -93,9 +93,60 @@ img, svg, video, canvas { display: block; max-width: 100%; }
   box-shadow: var(--shadow-tray);
 }
 
+/* a whole panel set down into the chassis; keys and rows sit inside it */
+.bay {
+  background: var(--chassis-sunk);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-bay);
+}
+
+/* a module seated on the chassis, built like the CRT: a molded lip around a faceplate */
+.module {
+  padding: 5px;
+  border-radius: calc(var(--radius-card) + 5px);
+  background: linear-gradient(180deg, var(--bezel-lip) 0%, var(--chassis-raised) 100%);
+  box-shadow: var(--shadow-module);
+}
+.faceplate {
+  border-radius: var(--radius-card);
+  background: var(--chassis-raised);
+  box-shadow: inset 0 0 0 1px var(--seam), inset 0 1px 0 1px var(--seam-light);
+}
+
+/* counter window: a number read through a slot cut in the faceplate */
+.counter {
+  border-radius: 7px;
+  background: var(--chassis-sunk);
+  box-shadow: var(--shadow-tray);
+}
+
+/* stamped spec plate (complexity, pass number) — a label, not a button, so it is square and sunk */
+.plate {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 9px;
+  border-radius: 5px;
+  background: var(--chassis-sunk);
+  box-shadow: var(--shadow-tray);
+  font-family: var(--font-family-mono); font-size: 11px; color: var(--ink-2);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* small print on a sunk surface: --ink-3 falls under 4.5:1 there, so it steps up to --ink-2 */
+.bay .label, .counter .label, .plate .label { color: var(--ink-2); }
+
+/* segmented meter: one lamp per unit, lit as it completes */
+.meter { display: flex; gap: 3px; }
+.meter > span {
+  flex: 1; height: 6px; border-radius: 1.5px;
+  /* an unlit lamp is darker than the panel around it, never lighter — light means on */
+  background: var(--seam-strong);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--shade) 30%, transparent), 0 1px 0 var(--seam-light);
+  transition: background var(--motion-normal) var(--ease-out);
+}
+.meter > span[data-on="true"] { background: var(--sorted-ink); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--light) 25%, transparent); }
+
 /* status LED */
-.led { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; box-shadow: inset 0 -1px 1px rgba(0,0,0,0.25); }
-.led-on { box-shadow: 0 0 0 2px rgba(255,255,255,0.5), 0 0 6px currentColor; }
+.led { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; box-shadow: inset 0 -1px 1px color-mix(in srgb, var(--void) 25%, transparent); }
+.led-on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--light) 50%, transparent), 0 0 6px currentColor; }
 
 /* --- CRT ----------------------------------------------------------------- */
 /* molded cream lip the glass is seated in */
@@ -103,8 +154,8 @@ img, svg, video, canvas { display: block; max-width: 100%; }
   position: relative;
   padding: 10px;
   border-radius: var(--radius-bezel);
-  background: linear-gradient(180deg, #E6DFD0 0%, var(--chassis-raised) 100%);
-  box-shadow: inset 0 1px 0 var(--seam-light), inset 0 -1px 0 var(--seam), 0 1px 2px rgba(70, 55, 30, 0.08), 0 18px 40px -24px rgba(70, 55, 30, 0.35);
+  background: linear-gradient(180deg, var(--bezel-lip) 0%, var(--chassis-raised) 100%);
+  box-shadow: inset 0 1px 0 var(--seam-light), inset 0 -1px 0 var(--seam), 0 1px 2px color-mix(in srgb, var(--shade) 8%, transparent), 0 18px 40px -24px color-mix(in srgb, var(--shade) 35%, transparent);
 }
 .glass {
   position: relative;
@@ -112,7 +163,7 @@ img, svg, video, canvas { display: block; max-width: 100%; }
   overflow: hidden;
   border-radius: var(--radius-glass);
   border: 2px solid var(--glass-edge);
-  background: radial-gradient(ellipse 90% 80% at 50% 42%, #22261F 0%, var(--glass) 62%, var(--glass-deep) 100%);
+  background: radial-gradient(ellipse 90% 80% at 50% 42%, var(--glass-lit) 0%, var(--glass) 62%, var(--glass-deep) 100%);
   box-shadow: var(--shadow-well);
   color: var(--phosphor);
 }
@@ -120,9 +171,9 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 .glass::after {
   content: ""; position: absolute; inset: 0; z-index: 40; pointer-events: none; border-radius: inherit;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 38%),
-    radial-gradient(ellipse 130% 110% at 50% 50%, transparent 70%, rgba(0, 0, 0, 0.32) 100%),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+    linear-gradient(180deg, color-mix(in srgb, var(--light) 5.5%, transparent) 0%, color-mix(in srgb, var(--light) 0%, transparent) 38%),
+    radial-gradient(ellipse 130% 110% at 50% 50%, transparent 70%, color-mix(in srgb, var(--void) 32%, transparent) 100%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--void) 16%, transparent) 0 1px, transparent 1px 3px);
   opacity: 0.75;
 }
 /* a separate layer: setting background-image on .glass itself would erase the glass gradient */
@@ -135,6 +186,20 @@ img, svg, video, canvas { display: block; max-width: 100%; }
   background-position: center;
 }
 .phosphor-text { text-shadow: var(--glow-tight); }
+
+/* --- Phosphor persistence ------------------------------------------------
+   The coating keeps glowing after the beam moves on. A lit element's glow lives in
+   its own layer (.halo) so it can come up at once and die away slowly; something that
+   moved away leaves its old picture behind (.ghost). Opacity only. Both end at 0, so a
+   settled frame is identical with or without them. */
+.halo {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-decay) var(--ease-decay);
+}
+.halo[data-lit="true"] { opacity: 1; transition: opacity var(--motion-fast) var(--ease-out); }
+@keyframes afterglow { from { opacity: 0.8; } to { opacity: 0; } }
+.ghost { pointer-events: none; animation: afterglow var(--motion-decay) var(--ease-decay) both; }
 
 /* power-on: the beam opens vertically, like a tube warming up */
 @keyframes crt-on {
@@ -152,7 +217,7 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 }
 .crt-sweep {
   position: absolute; left: 0; right: 0; top: 0; height: 40%; z-index: 30; pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(143, 179, 138, 0.16) 70%, rgba(214, 236, 208, 0.35) 98%, transparent);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--sorted) 16%, transparent) 70%, color-mix(in srgb, var(--sorted-hot) 35%, transparent) 98%, transparent);
   animation: crt-sweep 900ms var(--ease-out) both;
 }
 
@@ -169,6 +234,12 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 }
 .enter { animation: enter-rise 400ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
 .enter-down { --rise: -8px; }
+/* Rows inside the course tree join the cascade only where the tree is on screen at load.
+   On phones it lives in a drawer: showing a hidden element restarts its animations, so the
+   rows would fade in again on every open (and sit half-transparent while they did). */
+@media (min-width: 1024px) {
+  .enter-wide { animation: enter-rise 400ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+}
 
 @keyframes enter-module {
   from { opacity: 0; transform: translateY(16px) scale(0.985); }
@@ -207,7 +278,7 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 .crt-channel {
   position: absolute; inset: 0; z-index: 35; pointer-events: none;
   display: grid; place-items: center;
-  background: radial-gradient(ellipse at center, rgba(232, 155, 60, 0.10), transparent 70%), var(--glass);
+  background: radial-gradient(ellipse at center, var(--phosphor-wash), transparent 70%), var(--glass);
   animation: channel 380ms ease-out both;
 }
 /* new input: a short burst of static over the glass */
@@ -235,7 +306,7 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 
 /* vent slots — a small hardware detail */
 .vents { display: flex; gap: 3px; }
-.vents > span { width: 2px; height: 12px; border-radius: 1px; background: var(--seam); box-shadow: inset 0 1px 1px rgba(70,55,30,0.25); }
+.vents > span { width: 2px; height: 12px; border-radius: 1px; background: var(--seam); box-shadow: inset 0 1px 1px color-mix(in srgb, var(--shade) 25%, transparent); }
 
 .scroll-quiet { scrollbar-width: thin; scrollbar-color: var(--seam-strong) transparent; }
 .scroll-quiet::-webkit-scrollbar { width: 8px; }
@@ -243,6 +314,10 @@ img, svg, video, canvas { display: block; max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   /* no choreography at all: everything is simply there (delays would otherwise hold it hidden) */
-  .led-pulse, .crt-sweep, .crt-on, .enter, .enter-module, .bar-rise, .fade-up, .node-pop, .fade-in { animation: none; }
-  .crt-boot, .crt-channel, .crt-static { display: none; }
+  .led-pulse, .crt-on, .enter, .enter-wide, .enter-module, .bar-rise, .fade-up, .node-pop, .fade-in { animation: none; }
+  /* overlays that only exist to animate are removed outright: with the animation merely
+     switched off, the completion sweep sat on the glass as a static green band */
+  .crt-boot, .crt-channel, .crt-static, .crt-sweep, .ghost { display: none; }
+  /* the glow still switches with the state; it just does not linger */
+  .halo { transition: none; }
 }

@@ -21,11 +21,11 @@ interface Props {
 
 function Stat({ label, value, led }: { label: string; value: ReactNode; led: string }) {
   return (
-    <div data-testid={`stat-${label.toLowerCase()}`} className="px-3 py-3 border-r border-[var(--seam)] last:border-r-0">
+    <div data-testid={`stat-${label.toLowerCase()}`} className="counter px-2.5 pt-2 pb-1.5 min-w-0">
       <div className="label flex items-center gap-1.5 mb-1">
         <span className="led" style={{ background: led }} />{label}
       </div>
-      <div className="font-display text-[34px] leading-[1] tabular-nums text-[var(--ink)]">{value}</div>
+      <div className="font-display text-[32px] leading-[1] tabular-nums text-[var(--ink)]">{value}</div>
     </div>
   );
 }
@@ -64,14 +64,15 @@ export function TelemetryRail({ trace, current, time, space, pseudocode, stats, 
 
   return (
     <aside data-testid="telemetry-rail" style={at(T.rail)}
-      className={`w-auto lg:w-[360px] shrink-0 mx-3 mb-4 sm:mx-5 lg:ml-2 lg:mt-5 lg:mb-5 flex flex-col min-h-0 relative z-20 rounded-[var(--radius-card)] bg-[var(--chassis-raised)] border border-[var(--seam)] shadow-[var(--shadow-card)] overflow-hidden ${intro ? "enter-module" : ""}`}>
+      className={`module w-auto lg:w-[368px] shrink-0 mx-3 mb-4 sm:mx-5 lg:ml-2 lg:mt-5 lg:mb-5 flex flex-col min-h-0 relative z-20 ${intro ? "enter-module" : ""}`}>
+      <div className="faceplate flex flex-col flex-1 min-h-0 overflow-hidden">
       <div className={`shrink-0 flex items-center justify-between px-4 h-11 border-b border-[var(--seam)] ${sec(0).className}`} style={sec(0).style}>
         <span className="font-display text-[20px] leading-none text-[var(--ink)]">Telemetry</span>
-        <span className="label px-2 py-[3px] rounded-[4px] bg-[var(--chassis-sunk)] shadow-[var(--shadow-tray)] !text-[var(--ink-2)]">pass {cur?.pass ?? 1}</span>
+        <span className="plate !h-[22px] !px-2"><span className="label">pass {cur?.pass ?? 1}</span></span>
       </div>
 
-      <div className={`shrink-0 grid border-b border-[var(--seam)] ${sec(1).className}`} style={{ ...sec(1).style, gridTemplateColumns: `repeat(${stats.length + 1}, minmax(0, 1fr))` }}>
-        <Stat label="Step" led="var(--signal)" value={<>{current}<span className="text-[var(--ink-3)] text-[15px] font-sans">/{trace.length - 1}</span></>} />
+      <div className={`shrink-0 grid gap-1.5 p-2.5 border-b border-[var(--seam)] ${sec(1).className}`} style={{ ...sec(1).style, gridTemplateColumns: `repeat(${stats.length + 1}, minmax(0, 1fr))` }}>
+        <Stat label="Step" led="var(--signal)" value={<>{current}<span className="text-[var(--ink-2)] text-[14px] font-sans">/{trace.length - 1}</span></>} />
         {stats.map((d) => <Stat key={d.key} label={d.label} led={d.led} value={cur?.stats[d.key] ?? 0} />)}
       </div>
 
@@ -123,7 +124,7 @@ export function TelemetryRail({ trace, current, time, space, pseudocode, stats, 
           const m = ACTION_META[t.action];
           return (
             <button key={t.index} ref={isCur ? rowRef : undefined} onClick={() => onSelect(t.index)}
-              style={{ ...(introRows && t.index < 10 ? at(stagger(T.trace, t.index, 35)) : {}), background: isCur ? "var(--chassis-sunk)" : undefined }}
+              style={{ ...(introRows && t.index < 10 ? at(stagger(T.trace, t.index, 35)) : {}), background: isCur ? "var(--signal-wash)" : undefined }}
               data-testid="trace-row" aria-current={isCur ? "step" : undefined} aria-label={`Jump to step ${t.index}: ${m.label}`}
               className={`${introRows && t.index < 10 ? "enter" : ""} relative w-full flex items-center gap-2 px-4 py-[7px] text-left text-[11px] border-b border-[var(--seam)] last:border-b-0 transition-colors duration-150 hover:bg-[var(--chassis)] focus-visible:outline-offset-[-2px]`}
               >
@@ -136,6 +137,7 @@ export function TelemetryRail({ trace, current, time, space, pseudocode, stats, 
             </button>
           );
         })}
+      </div>
       </div>
     </aside>
   );

@@ -1,4 +1,4 @@
-import { test, expect, open, sidebar, bars } from "./fixtures";
+import { test, expect, open, sidebar, bars, scrubber, settled, stepForward } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 /** The start time (ms) an element's entrance is scheduled for. */
@@ -79,4 +79,130 @@ test.describe("after the first visit", () => {
       .map((a) => (a as CSSAnimation).animationName));
     expect(running.filter((n) => /enter|bar-rise|node-pop|crt-on|boot|channel|static/.test(n))).toEqual([]);
   });
+});
+
+// ---------------------------------------------------------------- phosphor persistence
+
+test.describe("afterglow", () => {
+  const ghosts = (page: Page) => page.getByTestId("bar-ghost");
+  const opacity = (l: Locator) => l.evaluate((e) => Number(getComputedStyle(e).opacity));
+
+  test("a swap leaves both old bars where they stood, and they die away", async ({ page }) => {
+    await open(page, "/algorithms/bubble-sort"); // 5 3 8 4 2 7 1
+    await stepForward(page, 1); // compare (0,1)
+    await expect(ghosts(page)).toHaveCount(0); // nothing moved
+    await stepForward(page, 1); // swap (0,1): 5 and 3 trade places
+    await expect(ghosts(page)).toHaveCount(2);
+    expect(await ghosts(page).evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.slot, (e as HTMLElement).dataset.value]))).toEqual([["0", "5"], ["1", "3"]]);
+    // each ghost keeps the height the bar had, in the column it left
+    await settled(page);
+    const box = (l: Locator) => l.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.height)]));
+    // the live bars slide on a spring (not a CSS animation), so wait until they sit in their columns:
+    // same columns as the ghosts, with the heights the other way round
+    await expect.poll(async () => {
+      const [live, old] = [await box(page.getByTestId("bar-body")), await box(ghosts(page))];
+      return [old[0][0] === live[0][0], old[1][0] === live[1][0], old[0][1] === live[1][1], old[1][1] === live[0][1]];
+    }).toEqual([true, true, true, true]);
+    expect(await opacity(ghosts(page).first())).toBe(0);
+    // a ghost is decoration: hidden from assistive tech, and it never takes a click
+    expect(await ghosts(page).first().evaluate((e) => [e.closest("[aria-hidden=true]") !== null, getComputedStyle(e).pointerEvents])).toEqual([true, "none"]);
+  });
+
+  test("stepping back over the swap leaves the mirror image", async ({ page }) => {
+    await open(page, "/algorithms/bubble-sort");
+    await stepForward(page, 2);
+    await page.keyboard.press("ArrowLeft");
+    await expect(scrubber(page)).toHaveValue("1");
+    expect(await ghosts(page).evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.slot, (e as HTMLElement).dataset.value]))).toEqual([["0", "3"], ["1", "5"]]);
+  });
+
+  test("a scrub that jumps several steps leaves no trace", async ({ page }) => {
+    await open(page, "/algorithms/bubble-sort");
+    await scrubber(page).fill("9"); // lands on a swap frame, but the beam was never on the frames between
+    await expect(bars(page).first()).toHaveAttribute("data-value", "3");
+    await expect(ghosts(page)).toHaveCount(0);
+    await stepForward(page, 2); // adjacent again: 10 compare, 11 swap
+    await expect(ghosts(page)).toHaveCount(2);
+  });
+
+  test("new input wipes the glass: nothing persists across a retune", async ({ page }) => {
+    await open(page, "/algorithms/bubble-sort");
+    await stepForward(page, 2);
+    await expect(ghosts(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Shuffle input" }).click();
+    await expect(ghosts(page)).toHaveCount(0);
+    await settled(page);
+    await stepForward(page, 1);
+    await expect(ghosts(page)).toHaveCount(0);
+  });
+
+  test("a bar the beam has left cools slowly; one it lands on lights at once", async ({ page }) => {
+    await open(page, "/algorithms/quick-sort"); // compares walk along against the pivot
+    await stepForward(page, 1); // compare (0,6)
+    await settled(page);
+    const halo = (i: number) => page.getByTestId("bar-halo").nth(i);
+    expect(await opacity(halo(0))).toBe(1);
+    expect(await opacity(halo(1))).toBe(0);
+    const ms = (l: Locator) => l.evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration) * 1000);
+    await page.keyboard.press("ArrowRight"); // compare (1,6): bar 0 goes dark, bar 1 lights
+    await expect(halo(0)).toHaveAttribute("data-lit", "false");
+    await expect(halo(1)).toHaveAttribute("data-lit", "true");
+    expect(await ms(halo(0))).toBeGreaterThanOrEqual(600); // the decay
+    expect(await ms(halo(1))).toBeLessThanOrEqual(200); // the strike
+    await settled(page);
+    expect(await opacity(halo(0))).toBe(0);
+    expect(await opacity(halo(1))).toBe(1);
+  });
+
+  test("graphs: the edge just examined keeps a trace, and a node cools from the colour it glowed in", async ({ page }) => {
+    await open(page, "/algorithms/dijkstra");
+    let seenEdge = false, seenCooling = false;
+    const max = Number(await scrubber(page).getAttribute("max"));
+    for (let i = 0; i < max && !(seenEdge && seenCooling); i++) {
+      const before = await page.getByTestId("node-halo").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.lit));
+      await page.keyboard.press("ArrowRight");
+      await expect(scrubber(page)).toHaveValue(String(i + 1));
+      if (await page.getByTestId("edge-ghost").count()) seenEdge = true;
+      const after = await page.getByTestId("node-halo").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.lit));
+      if (before.length === after.length && before.some((b, k) => b === "true" && after[k] === "false")) seenCooling = true;
+    }
+    expect(seenEdge).toBe(true);
+    expect(seenCooling).toBe(true);
+    await settled(page);
+    for (const o of await page.getByTestId("edge-ghost").evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))) expect(o).toBe("0");
+  });
+
+  test("a trace never replays an entrance, and a settled frame carries none", async ({ page }) => {
+    await open(page, "/algorithms/bubble-sort");
+    await stepForward(page, 2);
+    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").map((a) => (a as CSSAnimation).animationName).filter(Boolean));
+    expect(running.every((n) => n === "afterglow" || n === "led-pulse")).toBe(true);
+    await settled(page);
+    const visible = await page.evaluate(() => [...document.querySelectorAll(".ghost")].filter((e) => getComputedStyle(e).opacity !== "0").length);
+    expect(visible).toBe(0);
+  });
+
+  test("reduced motion: no ghosts, and the glow switches without lingering", async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.goto("/algorithms/bubble-sort");
+    await expect(scrubber(page)).toBeVisible();
+    await page.waitForFunction(() => Object.keys(document.querySelector('input[aria-label="Execution step scrubber"]') as object).some((k) => k.startsWith("__react")));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(scrubber(page)).toHaveValue("2");
+    await expect(ghosts(page)).toHaveCount(2); // in the DOM, but not drawn
+    expect(await ghosts(page).evaluateAll((els) => els.map((e) => getComputedStyle(e).display))).toEqual(["none", "none"]);
+    expect(await page.getByTestId("bar-halo").first().evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration))).toBeLessThan(0.001);
+    await ctx.close();
+  });
+});
+
+test("phone: opening the course drawer does not replay the entrance on its rows @responsive", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "the course is a drawer only on phones");
+  await open(page, "/algorithms/bubble-sort");
+  await page.getByRole("button", { name: "Course" }).click();
+  const row = sidebar(page).getByRole("button", { name: /Searching/ });
+  await expect(row).toBeVisible();
+  expect(await row.evaluate((e) => [getComputedStyle(e.parentElement!).animationName, getComputedStyle(e.parentElement!).opacity])).toEqual(["none", "1"]);
 });

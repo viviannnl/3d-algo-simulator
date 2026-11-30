@@ -43,7 +43,7 @@ export function TransportBar({ isPlaying, currentStep, totalSteps, speed, onPlay
           <input type="range" min={0} max={totalSteps} value={currentStep} onChange={(e) => onScrub(Number(e.target.value))} className="scrubber-input w-full absolute inset-0 opacity-0 cursor-pointer z-10" aria-label="Execution step scrubber" />
           {/* machined groove */}
           <div className="absolute inset-x-0 h-[6px] rounded-full bg-[var(--chassis-sunk)] shadow-[var(--shadow-tray)]" />
-          <div className="absolute left-0 h-[6px] rounded-full bg-[var(--signal)]" style={{ width: `${progressPct}%`, boxShadow: "inset 0 1px 1px rgba(80,30,5,0.3)" }} />
+          <div className="absolute left-0 h-[6px] rounded-full bg-[var(--signal)]" style={{ width: `${progressPct}%`, boxShadow: "inset 0 1px 1px color-mix(in srgb, var(--signal-burn) 30%, transparent)" }} />
           <div className="absolute inset-x-0 top-[calc(50%+7px)] flex justify-between px-[1px]" aria-hidden="true">
             {Array.from({ length: totalSteps + 1 }).map((_, i) => (
               <span key={i} className="w-px h-[5px]" style={{ background: i <= currentStep ? "var(--ink-3)" : "var(--seam-strong)" }} />

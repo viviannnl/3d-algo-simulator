@@ -25,7 +25,9 @@ input ──▶ Algorithm.trace() ──▶ Step[] ──▶ buildSteps() ──
 ## Stack
 
 - **Next.js 15** (App Router) + **TypeScript** — no landing page: `/` opens the first lesson; `/algorithms/[slug]` is a lesson
-- **Tailwind v4** on a creamy-CRT token contract (`app/tokens.css`, every text pair ≥ 4.5:1)
+- **Tailwind v4** on a creamy-CRT token contract (`app/tokens.css`, every text pair ≥ 4.5:1).
+  A colour is written once, there; tints are `color-mix()` of their base token, and
+  `lib/tokens.test.ts` fails on a literal colour anywhere else
 - **Zustand** playback store · **Framer Motion** FLIP swap animation
 - **Instrument Serif** (display) · **Inter** (UI) · **IBM Plex Mono** (labels, data)
 
@@ -51,8 +53,14 @@ input ──▶ Algorithm.trace() ──▶ Step[] ──▶ buildSteps() ──
   ("CH 03.3 · DIJKSTRA") and the new picture fills in.
 - **New input** (shuffle, custom, target, new graph) — a burst of static, then the
   picture rises again. Stepping and scrubbing never replay an entrance.
-- Transform + opacity only, every piece ≤ 400ms; `prefers-reduced-motion` turns all
-  of it off (content is simply there). Timeline lives in `lib/motion.ts`.
+- **Stepping** — phosphor persistence: the coating keeps glowing after the beam moves on.
+  A swap leaves both old bars standing where they were for a moment; a bar or node the
+  beam has left cools slowly in the colour it was lit in (lighting up is instant); the graph
+  edge just examined keeps a trace. Only a single step leaves one — a scrub that jumps does
+  not, and new input wipes the glass. Logic in `lib/afterglow.ts` (pure, unit-tested).
+- Transform + opacity only, every entrance ≤ 400ms (a trace decays over 720ms and blocks
+  nothing); `prefers-reduced-motion` turns all of it off (content is simply there).
+  Timeline lives in `lib/motion.ts`.
 
 ## Project layout
 
@@ -88,7 +96,7 @@ npm test          # run the suite
 npm run test:cov  # with coverage
 ```
 
-Current: **1,022 tests** (adds searches, graph generator + BFS/DFS/Dijkstra — checked against Bellman-Ford — and trees), ~99% statement coverage on `lib/` (all sort generators 100%).
+Current: **1,090 tests** (adds searches, graph generator + BFS/DFS/Dijkstra — checked against Bellman-Ford — and trees, the afterglow rules against every real trace, and the token contract), ~99% statement coverage on `lib/` (all sort generators 100%).
 
 ### Browser (UI) suite — `e2e/`
 
@@ -100,13 +108,13 @@ WCAG 2.1 AA + a Tab walk, measured JS coverage, and a strict console.
 
 ```bash
 cd e2e && npm install            # once (uses your installed Google Chrome)
-npx playwright test              # 148 tests (147 run + 1 phone-only skip on desktop), ~3 min
+npx playwright test              # 158 tests (156 run + 2 phone-only skips on desktop), ~3 min
 npx playwright test --update-snapshots   # ONLY after an intended design change — inspect the diff first
 rm -rf .coverage && npx playwright test && node coverage-report.mjs   # coverage of the app's own JS
 npx playwright show-report       # HTML report, traces for failures
 ```
 
-Current: **147 passing**, 100% of app functions executed. On a machine deep in swap a
+Current: **156 passing**, 100% of app functions executed. On a machine deep in swap a
 single test can stall or fail during browser setup; it passes on rerun (see the `workers` note in the config).
 Baselines are per-OS (`*-darwin.png`); generate Linux ones in CI's image before gating on them.
 
